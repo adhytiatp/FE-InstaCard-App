@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Logo from "../../components/Logo";
-import { EyeIcon, CheckCircleIcon } from "../../components/Icons";
+import { LockIcon, ArrowRightIcon } from "../../components/Icons";
+import { authInputClass, authLabelClass } from "./authStyles";
 
 const ResetPassword: React.FC = () => {
   const navigate = useNavigate();
@@ -12,85 +12,75 @@ const ResetPassword: React.FC = () => {
   };
 
   return (
-    <section className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[520px] items-center py-2 sm:min-h-[calc(100vh-4rem)]">
-      <div className="relative overflow-hidden rounded-2xl border border-[#d7d0e7] bg-white px-6 pb-8 pt-7 shadow-[0_18px_40px_rgba(64,28,125,0.08)] sm:px-8">
-        <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-[#5e1fc6] via-[#3648b7] to-[#0f9f7e]" />
+    <section className="flex min-h-screen w-full flex-col items-center justify-center bg-[#fbfbfb] px-4 py-8 font-sans relative overflow-hidden">
+      
+      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#c2d6c6]">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#334235" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"></path>
+          <path d="M21 3v5h-5"></path>
+          <path d="M12 15v-3"></path>
+          <circle cx="12" cy="18" r="1"></circle>
+        </svg>
+      </div>
 
-        <Logo className="mb-6" />
+      <h1 className="mb-2 text-center text-3xl font-semibold tracking-tight text-gray-900">
+        InstaCard
+      </h1>
+      <p className="mb-8 text-center text-sm text-gray-500">
+        Secure your sanctuary. Enter your new password below.
+      </p>
 
-        <h1 className="text-center text-3xl font-bold tracking-tight text-[#101b3b]">
-          Reset Password
-        </h1>
-        <p className="mt-2 text-center text-base leading-relaxed text-[#4f4a59]">
-          Create a new, strong password to secure your account.
-        </p>
-
-        <form className="mt-7 space-y-4" onSubmit={handleResetPassword}>
+      <div className="w-full max-w-[420px] rounded-[28px] bg-white p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-gray-100">
+        <form className="space-y-5" onSubmit={handleResetPassword}>
           <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              New Password
-            </label>
+            <label className={authLabelClass}>New Password</label>
             <div className="relative">
+              <LockIcon />
               <input
                 type="password"
-                placeholder="********"
-                className="w-full rounded-xl border border-[#c8c1d8] bg-white py-3 pl-4 pr-11 text-sm text-[#2f2b3a] placeholder:text-[#afa7be] focus:border-[#6430c9] focus:outline-none focus:ring-2 focus:ring-[#a487dd]/40"
+                placeholder="••••••••"
+                className={authInputClass}
+                required
               />
-              <EyeIcon />
             </div>
-          </div>
-
-          <div className="rounded-xl border border-[#d8d2e8] bg-[#f5f3fb] p-4">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#1b1a24]">Password Strength</span>
-              <span className="text-xs font-bold tracking-[0.16em] text-emerald-700">
-                GOOD
-              </span>
-            </div>
-            <div className="mb-3 flex gap-2">
-              <div className="h-1.5 flex-1 rounded-full bg-emerald-700" />
-              <div className="h-1.5 flex-1 rounded-full bg-emerald-700" />
-              <div className="h-1.5 flex-1 rounded-full bg-emerald-700" />
-              <div className="h-1.5 flex-1 rounded-full bg-[#d8d2e8]" />
-            </div>
-            <ul className="space-y-1.5 text-xs text-[#4f4a59]">
-              <li className="flex items-center gap-2 text-emerald-700">
-                <CheckCircleIcon /> At least 8 characters
-              </li>
-              <li className="flex items-center gap-2 text-emerald-700">
-                <CheckCircleIcon /> Uppercase & lowercase letters
-              </li>
-              <li className="flex items-center gap-2">
-                <span className="inline-block h-3.5 w-3.5 rounded-full border border-[#7f788f]" />
-                Include a number or symbol
-              </li>
-            </ul>
+            <p className="mt-2 text-xs text-gray-400 leading-relaxed">
+              Minimum 8 characters with a mix of letters and symbols.
+            </p>
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Confirm New Password
-            </label>
-            <input
-              type="password"
-              placeholder="Confirm your password"
-              className="w-full rounded-xl border border-[#c8c1d8] bg-white py-3 px-4 text-sm text-[#2f2b3a] placeholder:text-[#afa7be] focus:border-[#6430c9] focus:outline-none focus:ring-2 focus:ring-[#a487dd]/40"
-            />
+            <label className={authLabelClass}>Confirm New Password</label>
+            <div className="relative">
+              <LockIcon />
+              <input
+                type="password"
+                placeholder="••••••••"
+                className={authInputClass}
+                required
+              />
+            </div>
           </div>
 
-          <button
-            type="submit"
-            className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#4a149d] text-base font-semibold text-white shadow-[0_8px_20px_rgba(74,20,157,0.28)] transition hover:bg-[#3e1087]">
-            Reset Password
+          <button type="submit" className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#4d6b53] py-3.5 text-sm font-medium text-white transition-colors hover:bg-[#3e5643]">
+            Update Password <ArrowRightIcon />
           </button>
         </form>
 
-        <p className="mt-7 text-center">
-          <Link to="/login" className="text-base font-medium text-[#2f1887] hover:underline">
-            Return to Log In
+        <div className="my-6 h-px w-full bg-gray-100" />
+
+        <div className="text-center space-y-3">
+          <Link to="/login" className="block text-sm font-medium text-[#4d6b53] hover:underline">
+            Back to login
           </Link>
-        </p>
+          <p className="text-sm text-gray-500">
+            Having trouble? <a href="#" className="font-medium text-[#4d6b53] hover:underline">Contact Support</a>
+          </p>
+        </div>
       </div>
+
+      <p className="mt-12 text-center text-xs text-gray-400">
+        © 2024 InstaCard. Protected by industry-standard encryption.
+      </p>
     </section>
   );
 };

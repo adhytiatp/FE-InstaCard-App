@@ -1,68 +1,120 @@
-import React from "react";
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-
-const inputClass =
-  "w-full rounded-xl border border-[#c8c1d8] bg-white py-3 px-4 text-sm text-[#2f2b3a] placeholder:text-[#afa7be] focus:border-[#6430c9] focus:outline-none focus:ring-2 focus:ring-[#a487dd]/40";
+import { linkService } from "../services/linkService";
 
 const AddLink: React.FC = () => {
   const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const [title, setTitle] = useState("");
+  const [url, setUrl] = useState("");
+  const [description, setDescription] = useState("");
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    alert("Link saved");
-    navigate("/dashboard");
+    setError("");
+    setLoading(true);
+
+    try {
+      if (!title.trim() || !url.trim()) {
+        setError("Judul dan URL diperlukan");
+        setLoading(false);
+        return;
+      }
+
+      const fullUrl = url.startsWith("http") ? url : `https://${url}`;
+      
+      await linkService.createLink(
+        title,
+        fullUrl,
+        description || null
+      );
+
+      alert("Link berhasil ditambahkan!");
+      navigate("/links");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Gagal menambahkan link";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <section className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[760px] flex-col justify-center py-2 sm:min-h-[calc(100vh-4rem)]">
-      <h1 className="text-center text-3xl font-extrabold tracking-tight text-[#101b3b] sm:text-4xl">
-        Form Tambah Link
-      </h1>
-      <p className="mt-2 text-center text-base text-[#4f4a59]">
-        Tambahkan link baru ke halaman utama kamu.
-      </p>
+    <section className="min-h-screen bg-surface px-4 py-5 sm:px-5 lg:px-6 xl:px-7">
+      <div className="w-full max-w-[760px]">
+        <header className="mb-6">
+          <h1 className="text-[30px] font-semibold leading-tight text-on-surface sm:text-[36px] xl:text-[40px]">
+            Add New Link
+          </h1>
+          <p className="mt-2 text-base text-on-surface-variant">
+            Add a destination that will appear on your public profile.
+          </p>
+        </header>
 
-      <div className="relative mt-5 overflow-hidden rounded-2xl border border-[#d7d0e7] bg-white px-6 pb-6 pt-5 shadow-[0_18px_40px_rgba(64,28,125,0.08)] sm:px-8 sm:pb-7">
-        <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-[#5e1fc6] via-[#3648b7] to-[#0f9f7e]" />
+        <div className="rounded-[20px] border border-outline-variant/60 bg-surface-container-lowest p-4 shadow-soft sm:p-5">
+          <form className="space-y-5" onSubmit={handleSubmit}>
+            {error && (
+              <div className="rounded-2xl border border-error/20 bg-error/10 p-4">
+                <p className="text-sm font-medium text-error">{error}</p>
+              </div>
+            )}
 
-        <form className="space-y-4" onSubmit={handleSubmit}>
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Judul Link
+            <label className="block">
+              <span className="text-[15px] font-semibold text-on-surface">Title *</span>
+              <input
+                type="text"
+                placeholder="Example: Portfolio"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-transparent bg-surface-container-low px-4 py-3 text-base text-on-surface outline-none transition placeholder:text-on-surface-variant focus:border-primary"
+                required
+              />
             </label>
-            <input type="text" placeholder="Contoh: Portfolio" className={inputClass} />
-          </div>
 
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">URL</label>
-            <input type="url" placeholder="https://contoh.com" className={inputClass} />
-          </div>
-
-          <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Deskripsi
+            <label className="block">
+              <span className="text-[15px] font-semibold text-on-surface">URL *</span>
+              <input
+                type="text"
+                inputMode="url"
+                placeholder="https://example.com"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                className="mt-2 w-full rounded-xl border border-transparent bg-surface-container-low px-4 py-3 text-base text-on-surface outline-none transition placeholder:text-on-surface-variant focus:border-primary"
+                required
+              />
             </label>
-            <textarea
-              rows={3}
-              placeholder="Deskripsi singkat link..."
-              className="w-full resize-none rounded-xl border border-[#c8c1d8] bg-white py-3 px-4 text-sm text-[#2f2b3a] placeholder:text-[#afa7be] focus:border-[#6430c9] focus:outline-none focus:ring-2 focus:ring-[#a487dd]/40"
-            />
-          </div>
 
-          <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={() => navigate("/dashboard")}
-              className="h-12 rounded-xl border border-[#c8c1d8] bg-white px-6 text-sm font-semibold text-[#2f1887] transition hover:bg-[#f5f2fc] sm:text-base">
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="h-12 rounded-xl bg-[#4a149d] px-6 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(74,20,157,0.35)] transition hover:bg-[#3e1087] sm:text-base">
-              Simpan Link
-            </button>
-          </div>
-        </form>
+            <label className="block">
+              <span className="text-[15px] font-semibold text-on-surface">Description</span>
+              <textarea
+                rows={4}
+                placeholder="Optional short note for this link..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="mt-2 w-full resize-none rounded-xl border border-transparent bg-surface-container-low px-4 py-3 text-base leading-relaxed text-on-surface outline-none transition placeholder:text-on-surface-variant focus:border-primary"
+              />
+            </label>
+
+            <div className="flex flex-col gap-3 pt-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => navigate("/links")}
+                className="rounded-full bg-surface-container px-6 py-2.5 text-sm font-semibold text-on-surface transition-colors hover:bg-surface-container-high"
+                disabled={loading}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-primary-on transition-opacity hover:opacity-95 disabled:opacity-50"
+                disabled={loading}
+              >
+                {loading ? "Saving..." : "Save Link"}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </section>
   );

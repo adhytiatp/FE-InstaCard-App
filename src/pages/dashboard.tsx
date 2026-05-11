@@ -1,7 +1,18 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { profileService, ProfileData } from "../services/profileService";
+import { profileService } from "../services/profileService";
+import { linkService, LinkItem } from "../services/linkService";
+import {
+  analyticsService,
+  AnalyticsSummary,
+  AnalyticsUpdatePayload,
+  applyRealtimeAnalyticsUpdate,
+} from "../services/analyticsService";
+import { authService } from "../services/authService";
+import Insights from "./insights";
+
+type DashboardLink = LinkItem & { active: boolean; clicks: number };
 
 // UI Icons (Lucide-like style using SVG)
 const IconAdd = () => <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4"/></svg>;
@@ -21,16 +32,15 @@ const Dashboard: React.FC = () => {
   
   // State Profile
   const [username, setUsername] = useState("adhyitahirasawa");
-  const [headline, setHeadline] = useState("No.10 | XI");
-  const [bio, setBio] = useState("Bergabung dengan adhyitahirasawa di InstaCard.");
+  const [headline, setHeadline] = useState("");
+  const [bio, setBio] = useState("");
   const [selectedTheme, setSelectedTheme] = useState("default");
   const [customColor, setCustomColor] = useState("#7026df");
+  const [loading, setLoading] = useState(true);
+  const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
 
   // State Links
-  const [links, setLinks] = useState([
-    { id: 1, title: "WhatsApp", url: "https://wa.me/6281234567890", active: true, clicks: 0 },
-    { id: 2, title: "Instagram", url: "https://instagram.com/adhyita_amanda/", active: true, clicks: 0 },
-  ]);
+  const [links, setLinks] = useState<DashboardLink[]>([]);
 
   // State Modals & Form
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -38,36 +48,144 @@ const Dashboard: React.FC = () => {
   const [newTitle, setNewTitle] = useState("");
   const [newUrl, setNewUrl] = useState("");
 
-  const handleSave = async () => {
-    const payload: ProfileData = { username, headline, bio, theme: selectedTheme, customColor, links };
-    await profileService.saveProfile(payload);
-    alert("Profile & Design tersimpan!");
+  useEffect(() => {
+    const initialize = async () => {
+      if (!authService.getToken()) {
+        navigate("/login");
+        return;
+      }
+
+      try {
+        const profile = await profileService.getMyProfile();
+        setUsername(profile.username || username);
+        setHeadline(profile.headline || "");
+        setBio(profile.bio || "");
+        setCustomColor(profile.customColor || "#7026df");
+
+        const fetchedLinks = await linkService.getLinks();
+        const summary = await analyticsService.getSummary();
+        setAnalytics(summary);
+
+        const clicksById = new Map(summary.links.map((item) => [item.id, item.totalClicks]));
+        setLinks(
+          fetchedLinks.map((link) => ({
+            ...link,
+            active: link.isActive,
+            clicks: clicksById.get(link.id) ?? 0,
+          }))
+        );
+      } catch (error) {
+        console.error(error);
+        navigate("/login");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initialize();
+  }, [navigate]);
+
+  useEffect(() => {
+    const source = analyticsService.subscribe((event) => {
+      if (event.type !== "analytics-update") return;
+      const payload = event.payload as AnalyticsUpdatePayload | undefined;
+      if (!payload || !payload.linkId) return;
+
+      setAnalytics((current) => (current ? applyRealtimeAnalyticsUpdate(current, payload) : current));
+      setLinks((currentLinks) =>
+        currentLinks.map((link) =>
+          link.id === payload.linkId ? { ...link, clicks: link.clicks + 1 } : link
+        )
+      );
+    });
+
+    return () => {
+      source.close();
+    };
+  }, []);
+
+  const refreshAnalytics = async () => {
+    try {
+      const summary = await analyticsService.getSummary();
+      setAnalytics(summary);
+      setLinks((currentLinks) =>
+        currentLinks.map((link) => ({
+          ...link,
+          clicks: summary.links.find((item) => item.id === link.id)?.totalClicks ?? link.clicks,
+        }))
+      );
+    } catch (error) {
+      console.warn("Tidak dapat memuat analytics", error);
+    }
   };
 
-  const handleAddLink = (e: React.FormEvent) => {
+  const handleSave = async () => {
+    try {
+      await profileService.updateProfile({
+        headline,
+        bio,
+      });
+
+      await profileService.updateTheme({ buttonColor: customColor });
+      alert("Profile & Design tersimpan!");
+    } catch (error) {
+      alert((error as Error).message || "Gagal menyimpan profil");
+    }
+  };
+
+  const handleAddLink = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle || !newUrl) return;
 
-    const newEntry = {
-      id: Date.now(),
-      title: newTitle,
-      url: newUrl.startsWith("http") ? newUrl : `https://${newUrl}`,
-      active: true,
-      clicks: 0
-    };
+    try {
+      const created = await linkService.createLink(
+        newTitle,
+        newUrl.startsWith("http") ? newUrl : `https://${newUrl}`,
+        null
+      );
 
-    setLinks([newEntry, ...links]);
-    setNewTitle("");
-    setNewUrl("");
-    setIsAddModalOpen(false);
+      setLinks([{
+        ...created,
+        isActive: created.isActive,
+        clicks: 0,
+      },
+      ...links]);
+      setNewTitle("");
+      setNewUrl("");
+      setIsAddModalOpen(false);
+      await refreshAnalytics();
+    } catch (error) {
+      alert((error as Error).message || "Gagal membuat link.");
+    }
   };
 
-  const deleteLink = (id: number) => setLinks(links.filter(l => l.id !== id));
+  const deleteLink = async (id: string) => {
+    try {
+      await linkService.deleteLink(id);
+      setLinks(links.filter((l) => l.id !== id));
+      await refreshAnalytics();
+    } catch (error) {
+      alert((error as Error).message || "Gagal menghapus link.");
+    }
+  };
 
-  const [draggedLinkId, setDraggedLinkId] = useState<number | null>(null);
-  const [dragOverLinkId, setDragOverLinkId] = useState<number | null>(null);
+  const updateLinkField = async (id: string, updates: Partial<{ title: string; url: string; isActive: boolean }>) => {
+    setLinks((currentLinks) =>
+      currentLinks.map((link) => (link.id === id ? { ...link, ...updates } : link))
+    );
 
-  const handleReorder = (fromId: number, toId: number) => {
+    try {
+      await linkService.updateLink(id, updates);
+      await refreshAnalytics();
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const [draggedLinkId, setDraggedLinkId] = useState<string | null>(null);
+  const [dragOverLinkId, setDragOverLinkId] = useState<string | null>(null);
+
+  const handleReorder = (fromId: string, toId: string) => {
     if (fromId === toId) return;
     setLinks((prevLinks) => {
       const fromIndex = prevLinks.findIndex((l) => l.id === fromId);
@@ -80,33 +198,73 @@ const Dashboard: React.FC = () => {
     });
   };
 
-  const onDragStart = (e: React.DragEvent<HTMLDivElement>, id: number) => {
-    setDraggedLinkId(id);
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", id.toString());
+  const reorderLinksArray = (currentLinks: DashboardLink[], fromId: string, toId: string) => {
+    if (fromId === toId) return currentLinks;
+    const fromIndex = currentLinks.findIndex((l) => l.id === fromId);
+    const toIndex = currentLinks.findIndex((l) => l.id === toId);
+    if (fromIndex === -1 || toIndex === -1) return currentLinks;
+    const updated = [...currentLinks];
+    const [moved] = updated.splice(fromIndex, 1);
+    updated.splice(toIndex, 0, moved);
+    return updated;
   };
 
-  const onDragOver = (e: React.DragEvent<HTMLDivElement>, id: number) => {
+  const onDragStart = (e: React.DragEvent<HTMLDivElement>, id: string) => {
+    setDraggedLinkId(id);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", id);
+  };
+
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>, id: string) => {
     e.preventDefault();
     if (draggedLinkId === null || draggedLinkId === id) return;
     setDragOverLinkId(id);
   };
 
-  const onDrop = (e: React.DragEvent<HTMLDivElement>, id: number) => {
+  const onDrop = async (e: React.DragEvent<HTMLDivElement>, id: string) => {
     e.preventDefault();
     if (draggedLinkId === null) return;
-    handleReorder(draggedLinkId, id);
+    const reordered = reorderLinksArray(links, draggedLinkId, id);
+    setLinks(reordered);
     setDraggedLinkId(null);
     setDragOverLinkId(null);
+
+    try {
+      await linkService.reorderLinks(
+        reordered.map((link, index) => ({ id: link.id, position: index }))
+      );
+      await refreshAnalytics();
+    } catch (error) {
+      console.error("Gagal menyimpan urutan link", error);
+    }
   };
 
-  const onDragLeave = (id: number) => {
+  const onDragLeave = (id: string) => {
     if (dragOverLinkId === id) setDragOverLinkId(null);
   };
 
-  const toggleLinkActive = (id: number) => {
-    setLinks(links.map(l => l.id === id ? { ...l, active: !l.active } : l));
+  const toggleLinkActive = async (id: string) => {
+    const link = links.find((l) => l.id === id);
+    if (!link) return;
+
+    const updatedActive = !link.active;
+    setLinks(links.map((l) => (l.id === id ? { ...l, active: updatedActive } : l)));
+
+    try {
+      await linkService.updateLink(id, { isActive: updatedActive });
+      await refreshAnalytics();
+    } catch (error) {
+      console.error(error);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-slate-50 text-slate-600">
+        Loading dashboard...
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen bg-white">
@@ -132,7 +290,10 @@ const Dashboard: React.FC = () => {
             >
               Design
             </button>
-            <button className="w-full flex items-center px-4 py-3 text-sm font-semibold text-slate-400 cursor-not-allowed">
+            <button 
+              onClick={() => setActiveTab("insights")}
+              className={`w-full flex items-center px-4 py-3 text-sm font-semibold rounded-xl transition ${activeTab === "insights" ? "bg-slate-100 text-[#7026df]" : "text-slate-500 hover:bg-slate-50"}`}
+            >
               Insights
             </button>
             <button className="w-full flex items-center px-4 py-3 text-sm font-semibold text-slate-400 cursor-not-allowed">
@@ -142,7 +303,7 @@ const Dashboard: React.FC = () => {
         </div>
         
         <div className="mt-auto p-6 border-t border-slate-100">
-          <button onClick={() => navigate("/login")} className="text-sm font-medium text-slate-500 hover:text-red-500">Logout</button>
+          <button onClick={async () => { await authService.logout(); navigate("/login"); }} className="text-sm font-medium text-slate-500 hover:text-red-500">Logout</button>
         </div>
       </aside>
 
@@ -197,11 +358,13 @@ const Dashboard: React.FC = () => {
                             className="block w-full font-bold text-slate-800 mb-1 focus:outline-none" 
                             value={link.title}
                             onChange={(e) => setLinks(links.map(l => l.id === link.id ? {...l, title: e.target.value} : l))}
+                            onBlur={() => updateLinkField(link.id, { title: link.title })}
                           />
                           <input 
                             className="block w-full text-sm text-slate-400 focus:outline-none" 
                             value={link.url}
                             onChange={(e) => setLinks(links.map(l => l.id === link.id ? {...l, url: e.target.value} : l))}
+                            onBlur={() => updateLinkField(link.id, { url: link.url })}
                           />
                           <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-bold text-slate-400 uppercase tracking-wider">
                             <span className="flex items-center text-emerald-500"><IconChart /> {link.clicks} Clicks</span>
@@ -221,6 +384,10 @@ const Dashboard: React.FC = () => {
                   ))}
                 </div>
               </section>
+            ) : activeTab === "insights" ? (
+              <section className="space-y-6">
+                <Insights />
+              </section>
             ) : (
               <section className="space-y-8 animate-in fade-in duration-300">
                 <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm">
@@ -228,7 +395,8 @@ const Dashboard: React.FC = () => {
                   <div className="space-y-4">
                     <div>
                       <label className="text-xs font-bold uppercase text-slate-400">Username</label>
-                      <input value={username} onChange={e => setUsername(e.target.value)} className="mt-1 w-full p-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-[#7026df] outline-none" />
+                      <input value={username} readOnly className="mt-1 w-full p-3 bg-slate-50 rounded-xl border border-slate-200 focus:border-[#7026df] outline-none" />
+                      <p className="mt-2 text-xs text-slate-400">Username tidak dapat diubah dari dashboard.</p>
                     </div>
                     <div>
                       <label className="text-xs font-bold uppercase text-slate-400">Bio Headline</label>

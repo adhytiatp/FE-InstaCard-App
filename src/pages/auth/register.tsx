@@ -1,95 +1,109 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import Logo from "../../components/Logo";
-import {
-  UserIcon,
-  MailIcon,
-  LockIcon,
-  EyeOffIcon,
-  ArrowRightIcon,
-} from "../../components/Icons";
-
-const inputClass =
-  "w-full rounded-xl border border-[#c8c1d8] bg-white py-3 pl-11 pr-4 text-sm text-[#2f2b3a] placeholder:text-[#afa7be] focus:border-[#6430c9] focus:outline-none focus:ring-2 focus:ring-[#a487dd]/40";
+import { authService } from "../../services/authService";
+import { MailIcon, LockIcon, UserIcon } from "../../components/Icons";
+import { authInputClass, authLabelClass } from "./authStyles";
 
 const Register: React.FC = () => {
   const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleRegister = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    navigate("/welcome");
+    setLoading(true);
+    try {
+      const username = name.trim().toLowerCase().replace(/\s+/g, "-");
+      await authService.register(username, name, email, password);
+      alert("Registrasi berhasil. Silakan login.");
+      navigate("/login");
+    } catch (error) {
+      alert((error as Error).message || "Registrasi gagal. Coba lagi.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <section className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[520px] items-center py-2 sm:min-h-[calc(100vh-4rem)]">
-      <div className="relative w-full overflow-hidden rounded-2xl border border-[#d7d0e7] bg-white px-6 pb-8 pt-7 shadow-[0_18px_40px_rgba(64,28,125,0.08)] sm:px-8">
-        <div className="absolute left-0 top-0 h-1 w-full bg-gradient-to-r from-[#5e1fc6] via-[#3648b7] to-[#0f9f7e]" />
+    <section className="flex min-h-screen w-full flex-col items-center justify-center bg-[#fbfbfb] px-4 py-8 font-sans">
+      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#c2d6c6]">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#334235" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+        </svg>
+      </div>
 
-        <Logo className="mb-6" />
+      <h1 className="mb-2 text-center text-3xl font-semibold tracking-tight text-[#4d6b53]">
+        InstaCard
+      </h1>
+      <p className="mb-8 text-center text-sm text-gray-500">
+        Join the digital sanctuary for modern card creators.
+      </p>
 
-        <h1 className="text-center text-3xl font-bold tracking-tight text-[#101b3b] sm:text-4xl">
-          Create an Account
-        </h1>
-        <p className="mt-2 text-center text-base text-[#4f4a59]">
-          Join InstaCard to elevate your presence.
-        </p>
-
-        <form className="mt-7 space-y-5" onSubmit={handleRegister}>
+      <div className="w-full max-w-[420px] rounded-[28px] bg-white p-8 shadow-[0_4px_24px_rgba(0,0,0,0.03)] border border-gray-100">
+        <form className="space-y-5" onSubmit={handleRegister}>
           <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Full Name
-            </label>
+            <label className={authLabelClass}>Full Name</label>
             <div className="relative">
               <UserIcon />
-              <input type="text" placeholder="Jane Doe" className={inputClass} />
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                type="text"
+                placeholder="Enter your full name"
+                className={authInputClass}
+                required
+              />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Email Address
-            </label>
+            <label className={authLabelClass}>Email</label>
             <div className="relative">
               <MailIcon />
-              <input type="email" placeholder="jane@example.com" className={inputClass} />
+              <input
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                type="email"
+                placeholder="hello@example.com"
+                className={authInputClass}
+                required
+              />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-semibold text-[#1b1a24]">
-              Password
-            </label>
+            <label className={authLabelClass}>Password</label>
             <div className="relative">
               <LockIcon />
-              <input type="password" placeholder="********" className={inputClass} />
-              <EyeOffIcon />
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                type="password"
+                placeholder="••••••••••••"
+                className={authInputClass}
+                required
+              />
             </div>
-            <p className="mt-2 text-xs text-[#625d70]">
-              Must be at least 8 characters long.
-            </p>
           </div>
 
-          <button
-            type="submit"
-            className="mt-2 flex h-12 w-full items-center justify-center rounded-xl bg-[#4a149d] text-base font-semibold text-white shadow-[0_8px_20px_rgba(74,20,157,0.28)] transition hover:bg-[#3e1087]">
-            Register
-            <ArrowRightIcon />
+          <div className="flex items-center gap-3">
+            <input type="checkbox" id="terms" className="h-4 w-4 rounded border-gray-300 text-[#4d6b53] focus:ring-[#4d6b53]" required />
+            <label htmlFor="terms" className="text-xs text-gray-500">
+              I agree to the <a href="#" className="font-semibold text-[#4d6b53]">Terms of Service</a> and <a href="#" className="font-semibold text-[#4d6b53]">Privacy Policy</a>
+            </label>
+          </div>
+
+          <button type="submit" disabled={loading} className="mt-4 flex w-full items-center justify-center rounded-xl bg-[#4d6b53] py-3.5 text-sm font-medium text-white transition-colors hover:bg-[#3e5643] disabled:opacity-70">
+            {loading ? "Creating..." : "Create Account"}
           </button>
         </form>
-
-        <div className="my-6 flex items-center gap-4">
-          <div className="h-px flex-1 bg-[#dbd5e8]" />
-          <span className="text-xs tracking-[0.22em] text-[#7a7487]">OR</span>
-          <div className="h-px flex-1 bg-[#dbd5e8]" />
-        </div>
-
-        <p className="text-center text-base text-[#2d2d38]">
-          Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-[#2f1887] hover:underline">
-            Log in
-          </Link>
-        </p>
       </div>
+
+      <p className="mt-8 text-center text-sm text-gray-500">
+        Already have an account? <Link to="/login" className="font-semibold text-[#4d6b53] hover:underline">Log in</Link>
+      </p>
     </section>
   );
 };
